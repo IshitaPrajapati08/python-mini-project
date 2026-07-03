@@ -100,81 +100,105 @@ var selectedSuggestionIndex = -1;
 var projectCards = [];
 var recentSearches = JSON.parse(localStorage.getItem("recentSearches") || "[]");
 
+  function runRecentSearch(search) {
+    syncSearchInputs(search, searchInput);
+    currentSearchQuery = search;
+    performSearch(true);
+    closeDropdown();
+  }
+
+  function buildRecentSearchChip(search) {
+    var item = document.createElement("div");
+    item.className = "recent-search-chip";
+    item.setAttribute("role", "button");
+    item.setAttribute("tabindex", "0");
+    item.setAttribute("aria-label", "Search again: " + search);
+
+    var label = document.createElement("span");
+    label.className = "recent-search-chip-text";
+    label.textContent = search;
+
+    var removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "recent-search-chip-remove";
+    removeBtn.setAttribute("aria-label", "Remove recent search: " + search);
+    removeBtn.innerHTML = '<span aria-hidden="true">&times;</span>';
+
+    item.append(label, removeBtn);
+
+    item.addEventListener("click", function () {
+      runRecentSearch(search);
+    });
+    item.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        runRecentSearch(search);
+      }
+    });
+
+    removeBtn.addEventListener("click", function (e) {
+      e.stopPropagation();
+      e.preventDefault();
+      recentSearches = recentSearches.filter(function (s) {
+        return s !== search;
+      });
+      localStorage.setItem("recentSearches", JSON.stringify(recentSearches));
+      renderRecentSearches();
+    });
+
+    return item;
+  }
+
 // ============================================
 // INFO MODAL FUNCTIONS - FIXED
 // ============================================
 
+    var sectionTitle = recentSearchesSection.querySelector(".dropdown-section-title");
+    if (sectionTitle) {
+      if (!sectionTitle.querySelector(".recent-searches-title-icon")) {
+        var titleIcon = document.createElement("i");
+        titleIcon.className = "fas fa-history recent-searches-title-icon";
+        titleIcon.setAttribute("aria-hidden", "true");
+        sectionTitle.insertBefore(titleIcon, sectionTitle.firstChild);
+      }
+
+      var titleText = sectionTitle.querySelector(".recent-searches-title-text");
+      if (!titleText) {
+        titleText = document.createElement("span");
+        titleText.className = "recent-searches-title-text";
+        sectionTitle.insertBefore(titleText, sectionTitle.children[1] || null);
+      }
+      titleText.textContent = "Recent Searches";
+    }
+
+    if (recentSearchesList) {
+      recentSearchesList.classList.add("recent-searches-list");
+    }
+
+    var headerClearBtn = document.getElementById("clearRecentBtn");
+    if (headerClearBtn) {
+      headerClearBtn.style.display = recentSearches.length ? "inline-flex" : "none";
+    }
+
 // main.js ~line 107 — reorder like this:
-function showInfoModal(title, steps) {
-  var overlay = document.getElementById("infoModalOverlay");
+      recentSearchesSection.style.display = "block";
+      if (tipsSection) tipsSection.style.display = "none";
   var titleEl = document.getElementById("infoModalTitle");
+      if (recentSearchesList) {
+        recentSearchesList.classList.remove("recent-searches-list");
+        recentSearchesList.innerHTML =
+          '<div class="recent-searches-empty" role="status" aria-live="polite"><i class="fas fa-history" aria-hidden="true"></i><p>No recent searches yet. Start exploring projects!</p></div>';
+      }
   var listEl = document.getElementById("infoModalList");
   var closeBtn = document.getElementById("infoModalClose");
   var gotItBtn = document.getElementById("infoModalGotIt");
 
   // ✅ Declare BEFORE closeModal so they're available inside it
-  var closeBtn = document.getElementById("infoModalClose");
-  var gotItBtn = document.getElementById("infoModalGotIt");
-
-  if (!overlay || !titleEl || !listEl) return;
-
-  titleEl.textContent = title;
-  listEl.innerHTML = "";
-  steps.forEach(function (step) {
-    const li = document.createElement("li");
-    li.textContent = step;
-    listEl.appendChild(li);
-  });
-
-  // Show modal
-  overlay.style.display = 'flex';
-  overlay.style.visibility = 'visible';
-  overlay.style.opacity = '1';
-  overlay.classList.add("active");
-  overlay.setAttribute('aria-hidden', 'false');
-
-  function closeModal() {
-    overlay.style.display = 'none';
-    overlay.style.visibility = 'hidden';
-    overlay.style.opacity = '0';
-    overlay.classList.remove("active");
-    overlay.setAttribute('aria-hidden', 'true');
-    // Clean up event listeners
-    if (closeBtn) closeBtn.removeEventListener("click", closeModal);
-    if (gotItBtn) gotItBtn.removeEventListener("click", closeModal);
-    overlay.removeEventListener("click", overlayClick);
-    document.removeEventListener("keydown", escapeHandler);
-  }
-
-  function overlayClick(e) {
-    if (e.target === overlay) closeModal();
-  }
-
-  function escapeHandler(e) {
-    if (e.key === 'Escape') closeModal();
-  }
-
-  // Add event listeners
-  if (closeBtn) {
-    // Remove old listeners by cloning
-    const newClose = closeBtn.cloneNode(true);
-    closeBtn.parentNode.replaceChild(newClose, closeBtn);
-    newClose.addEventListener("click", function(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeModal();
-    });
-  }
-
-  if (gotItBtn) {
-    const newGotIt = gotItBtn.cloneNode(true);
-    gotItBtn.parentNode.replaceChild(newGotIt, gotItBtn);
-    newGotIt.addEventListener("click", function(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      closeModal();
-    });
-  }
+      var fragment = document.createDocumentFragment();
+      recentSearches.slice(0, 5).forEach(function (search) {
+        fragment.appendChild(buildRecentSearchChip(search));
+      });
+      recentSearchesList.appendChild(fragment);
 
   overlay.addEventListener("click", overlayClick);
   document.addEventListener("keydown", escapeHandler);
@@ -1375,41 +1399,6 @@ document.addEventListener("DOMContentLoaded", function () {
       removeTrap = null;
     }
     
-    recentSearchesList.innerHTML = '';
-    recentSearches.slice(0, 5).forEach((search) => {
-        const item = document.createElement('div');
-        item.className = 'dropdown-recent-item';
-        item.innerHTML = `
-            <button type="button" class="dropdown-recent-text" aria-label="Search ${search}">
-                <i class="fas fa-history" style="opacity: 0.5; font-size: 0.9rem;"></i>
-                <span style="flex: 1; color: var(--text-secondary);">${search}</span>
-            </button>
-            <button type="button" class="dropdown-recent-remove" aria-label="Remove search">
-                <i class="fas fa-x"></i>
-            </button>
-        `;
-        
-        const textButton = item.querySelector('.dropdown-recent-text');
-        const removeBtn = item.querySelector('.dropdown-recent-remove');
-        
-        if (textButton) {
-            textButton.addEventListener('click', () => {
-                searchInput.value = search;
-                currentSearchQuery = search;
-                performSearch();
-                closeDropdown();
-            });
-        }
-        
-        if (removeBtn) {
-            removeBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                recentSearches = recentSearches.filter(s => s !== search);
-                localStorage.setItem('recentSearches', JSON.stringify(recentSearches));
-                renderRecentSearches();
-            });
-        }
-    });
     // Clear content
     if (modalBody) {
       modalBody.innerHTML = "";

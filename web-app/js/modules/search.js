@@ -79,61 +79,101 @@ export function initSearch(onSearchChange) {
     searchInput.setAttribute("aria-expanded", "false");
   }
 
+  function runRecentSearch(search) {
+    searchInput.value = search;
+    triggerSearch(search);
+    closeDropdown();
+  }
+
+  function buildRecentSearchChip(search) {
+    const item = document.createElement("div");
+    item.className = "recent-search-chip";
+    item.setAttribute("role", "button");
+    item.setAttribute("tabindex", "0");
+    item.setAttribute("aria-label", `Search again: ${search}`);
+
+    const label = document.createElement("span");
+    label.className = "recent-search-chip-text";
+    label.textContent = search;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "recent-search-chip-remove";
+    removeBtn.setAttribute("aria-label", `Remove recent search: ${search}`);
+    removeBtn.innerHTML = '<span aria-hidden="true">&times;</span>';
+
+    item.append(label, removeBtn);
+    item.addEventListener("click", () => runRecentSearch(search));
+    item.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        runRecentSearch(search);
+      }
+    });
+
+    removeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      recentSearches = recentSearches.filter((s) => s !== search);
+      localStorage.setItem("recentSearches", JSON.stringify(recentSearches));
+      renderRecentSearches();
+    });
+
+    return item;
+  }
+
   function renderRecentSearches() {
     if (noResultsMessage) noResultsMessage.style.display = "none";
     if (!recentSearchesSection) return;
 
+    const sectionTitle = recentSearchesSection.querySelector(
+      ".dropdown-section-title"
+    );
+    if (sectionTitle) {
+      if (!sectionTitle.querySelector(".recent-searches-title-icon")) {
+        const titleIcon = document.createElement("i");
+        titleIcon.className = "fas fa-history recent-searches-title-icon";
+        titleIcon.setAttribute("aria-hidden", "true");
+        sectionTitle.insertBefore(titleIcon, sectionTitle.firstChild);
+      }
+
+      let titleText = sectionTitle.querySelector(".recent-searches-title-text");
+      if (!titleText) {
+        titleText = document.createElement("span");
+        titleText.className = "recent-searches-title-text";
+        sectionTitle.insertBefore(titleText, sectionTitle.children[1] || null);
+      }
+      titleText.textContent = "Recent Searches";
+    }
+
+    if (recentSearchesList) {
+      recentSearchesList.classList.add("recent-searches-list");
+    }
+
+    const clearButton = document.getElementById("clearRecentBtn");
+    if (clearButton) {
+      clearButton.style.display = recentSearches.length ? "inline-flex" : "none";
+    }
+
     if (recentSearches.length === 0) {
-      recentSearchesSection.style.display = "none";
-      if (tipsSection) tipsSection.style.display = "block";
+      recentSearchesSection.style.display = "block";
+      if (tipsSection) tipsSection.style.display = "none";
       if (resultsSection) resultsSection.style.display = "none";
+      if (recentSearchesList) {
+        recentSearchesList.classList.remove("recent-searches-list");
+        recentSearchesList.innerHTML =
+          '<div class="recent-searches-empty" role="status" aria-live="polite"><i class="fas fa-history" aria-hidden="true"></i><p>No recent searches yet. Start exploring projects!</p></div>';
+      }
       return;
     }
 
     if (recentSearchesList) {
       recentSearchesList.innerHTML = "";
+      const fragment = document.createDocumentFragment();
       recentSearches.slice(0, 5).forEach((search) => {
-        const item = document.createElement("div");
-        item.className = "dropdown-recent-item";
-
-        const text = document.createElement("div");
-        text.className = "dropdown-recent-text";
-
-        const clock = document.createElement("i");
-        clock.className = "fas fa-history";
-        clock.style.opacity = "0.5";
-        clock.style.fontSize = "0.8rem";
-
-        const label = document.createElement("span");
-        label.textContent = search;
-
-        text.append(clock, label);
-
-        const removeBtn = document.createElement("button");
-        removeBtn.className = "dropdown-recent-remove";
-        removeBtn.setAttribute("aria-label", "Remove search");
-        removeBtn.innerHTML = '<i class="fas fa-times"></i>';
-
-        item.append(text, removeBtn);
-
-        label.addEventListener("click", () => {
-          searchInput.value = search;
-          triggerSearch(search);
-          closeDropdown();
-        });
-
-        removeBtn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          recentSearches = recentSearches.filter((s) => s !== search);
-          localStorage.setItem(
-            "recentSearches",
-            JSON.stringify(recentSearches)
-          );
-          renderRecentSearches();
-        });
-
-        recentSearchesList.appendChild(item);
+        fragment.appendChild(buildRecentSearchChip(search));
       });
+      recentSearchesList.appendChild(fragment);
     }
 
     recentSearchesSection.style.display = "block";
